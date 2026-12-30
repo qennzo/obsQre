@@ -23,7 +23,10 @@ if (!self.document) {
     }).catch(console.error)
   })
 } else {
-  const key = '@' + location.hostname
+  // Embedded documents follow the outer site, including nested frames.
+  const origins = location.ancestorOrigins
+  const outer = origins[origins.length-1]
+  const key = '@' + (outer ? (/^https?:/.test(outer) ? new URL(outer).hostname : '') : location.hostname)
   let stop, revision = 0
 
   function start() {
@@ -37,33 +40,44 @@ if (!self.document) {
     }
 
     const sheet = new CSSStyleSheet()
-    const sheets = document.adoptedStyleSheets
+    const roots = new Set()
     const mark = 'data-luna-bg'
     const skip = 'img,picture,video,canvas,svg,svg *,iframe,object,script,style,link,meta'
     const rules = new Map()
     const pending = new Set()
     let frame
     sheet.replaceSync(`
-      :root{color-scheme:dark;background-color:#222!important}
-      :root,:root :not(${skip}){color:#eee!important;border-color:#555}
-      :root [${mark}~="blue"]{color:#acf!important}
-      :root [${mark}~="white"]{filter:brightness(0) invert(1)!important}
-      :root [${mark}~="hidden"]{color:transparent!important;-webkit-text-fill-color:transparent!important}
-      :root [${mark}~="front"]{z-index:2!important}
-      :root [${mark}~="relative"]{position:relative}
-      :root :disabled{color:#aaa!important}
+      :root{color-scheme:dark}
+      ${top===self?':root{background-color:#222!important}':''}
+      :is(:root,:host) :is(input,textarea)::placeholder{color:#bbb!important;opacity:1!important}
+      :root,:is(:root,:host) :not(${skip}){color:#eee!important;border-color:#555}
+      :is(:root,:host) [${mark}~="blue"]{color:#acf!important}
+      :is(:root,:host) [${mark}~="white"]{filter:brightness(0) invert(1)!important}
+      :is(:root,:host) [${mark}~="hidden"]{color:transparent!important;-webkit-text-fill-color:transparent!important}
+      :is(:root,:host) [${mark}~="front"]{z-index:2!important}
+      :is(:root,:host) [${mark}~="relative"]{position:relative}
+      :is(:root,:host) [${mark}~="icon"]{background-color:#494e54!important;color:white!important}
+      :is(:root,:host) :is(a,button,[role=button],[role=link],[role=menuitem]):is(:hover,:focus-visible) [${mark}~="icon"],
+      :is(:root,:host) [${mark}~="icon"]:is(:hover,:focus-visible){background-color:#696e74!important}
+      :is(:root,:host) [${mark}~="hover"]:hover,
+      :is(:root,:host) [${mark}~="focus"]:focus-within{background-color:#51565c!important}
+      :is(:root,:host) :disabled{color:#aaa!important}
     `)
-    // Preserve alpha and hue differences, including transparent gradient stops.
+    // Keep colored surfaces and mid-gray controls distinct from light panels.
+    function accent(r,g,b) {
+      const min=Math.min(r,g,b), max=Math.max(r,g,b)
+      return min<165 && max-min>=40
+    }
     function dark(color) {
       return color.replace(/(rgba?)\((\d+), (\d+), (\d+)/g, (all, fn, r, g, b) => {
-        if (r*.3 + g*.59 + b*.11 < 85) return all
+        if (r*.3 + g*.59 + b*.11 < 150 || accent(r,g,b)) return all
         return fn+'('+[r,g,b].map(n=>Math.round(9+n*.1)).join(', ')
       })
     }
     // Sample the original text, including separately styled children of links.
     const link = 'a:any-link,[role="link"]'
     let ctx
-    function blue(color) {
+    function rgbOf(color) {
       let rgb
       if (color.startsWith('rgb')) rgb = color.match(/\d+/g).map(Number)
       else {
@@ -74,7 +88,10 @@ if (!self.document) {
         ctx.fillRect(0,0,1,1)
         rgb = ctx.getImageData(0,0,1,1).data
       }
-      const [r,g,b] = rgb, delta = b - Math.min(r,g)
+      return rgb
+    }
+    function blue([r,g,b]) {
+      const delta = b - Math.min(r,g)
       return delta >= 24 && b > r && b > g && g-r > -.25*delta && g-r < .84*delta
     }
     const menu = 'nav,header,[role=navigation],[role=menu],[class*="menu" i],[class*="nav-" i]'
@@ -82,6 +99,7 @@ if (!self.document) {
     const samples = new Map()
     let alive = true
     function candidate(el,url) {
+      if(el.closest('[class*="cart" i],[aria-label*="cart" i],[class*="basket" i],[class*="wallet" i]') && !el.closest(logo)) return false
       return el.closest(logo) || /logo|wordmark|ext-nav/i.test(url.slice(0,250)) ||
         el.closest(menu) && el.closest('a,button,[role=menuitem]')
     }
@@ -148,19 +166,21 @@ if (!self.document) {
       add(el)
       if(!frame) frame=requestAnimationFrame(scan)
     }
+    // A rescan during a transition must read its destination, not an intermediate shade.
+    function background(el,s) {
+      return (s.transitionDuration!=='0s' && el.getAnimations().find(a=>a.transitionProperty==='background-color')?.effect.getKeyframes().at(-1).backgroundColor) || s.backgroundColor
+    }
     function scan() {
       frame = 0
       const changes = [], extra = [], covered=new Set()
-      // Suspend our overrides only for batches containing link text.
+      // Read original foreground colors even for late changes to status labels.
       // All reads and writes finish before the next paint.
-      const links = new Set()
-      for (const el of pending) {
-        el.removeAttribute(mark)
-        if (el.closest(link)) links.add(el)
-      }
-      if (links.size) sheet.disabled = true
+      for (const el of pending) el.removeAttribute(mark)
+      sheet.disabled = true
+      const ink = new Set()
       for (const el of pending) {
         if (!el.isConnected) continue
+        if (el.shadowRoot && !roots.has(el.shadowRoot)) watch(el.shadowRoot)
         if (el.matches('img,svg')) {
           const ids=[]
           const isImg=el instanceof HTMLImageElement
@@ -192,17 +212,36 @@ if (!self.document) {
         }
         if (el.matches(skip)) continue
         let ids = []
+        const linked=el.closest(link)
+        const indicator=el.matches('progress,meter,[role=progressbar],[class*=progress i],[class*=badge i]')
         for (const pseudo of ['', '::before', '::after']) {
           const s = getComputedStyle(el, pseudo)
           if (pseudo && (s.content==='none'||s.content==='normal')) continue
-          if (!pseudo && links.has(el) && blue(s.color)) ids.push("blue")
-          const bg = s.backgroundColor, image = s.backgroundImage
+          const [r,g,b]=rgbOf(s.color)
+          const light=r*.3+g*.59+b*.11
+          const isBlue=linked && blue([r,g,b])
+          if (!pseudo && isBlue) ids.push('blue')
+          const bg = pseudo?s.backgroundColor:background(el,s), image = s.backgroundImage
           if(!pseudo && s.color.startsWith("rgba") && /, 0\)$/.test(s.color)) ids.push('hidden')
           const url = image.match(/^url\("([^"]+)"\)$/)?.[1]
           const whiten = url && s.filter==='none' && bitmap(el,url) &&
             (pseudo || !el.querySelector('img,svg,video,canvas,button,a'))
-          const color = s.maskImage !== 'none' && bg.startsWith('rgb(') ? '#eee' : dark(bg)
-          let css = color===bg ? '' : 'background-color:'+color+'!important;'
+          const rgb=rgbOf(bg)
+          const color=s.maskImage!=='none' && bg.startsWith('rgb(') && !accent(...rgb) ? '#eee' : indicator && Math.max(...rgb)<220 ? bg : dark(bg)
+          // A card can highlight a nested control even when the pointer is over its image.
+          const icon=!pseudo && bg.startsWith('rgb(') && image==='none' && s.maskImage==='none' &&
+            s.borderTopLeftRadius!=='0px' && !el.textContent.trim() && el.querySelector('svg,i') &&
+            (color!==bg || Math.max(...rgb)<125 && el.closest(':is(button,a,[role=button],[role=link]):hover'))
+          if(icon) ids.push('icon')
+          let css = icon || color===bg ? '' : 'background-color:'+color+'!important;'
+          // Preserve dark ink on bright badges, including nested text.
+          const parent=pseudo?el:el.parentElement
+          const bright=bg==='rgba(0, 0, 0, 0)' ?
+            ink.has(parent)||parent?.getAttribute(mark)?.split(' ').includes('ink') :
+            color===bg && bg.startsWith('rgb(') && rgb[0]*.3+rgb[1]*.59+rgb[2]*.11>155
+          if(!pseudo && bright){ink.add(el);ids.push('ink')}
+          if(light>245 || bright && light<85 || !isBlue && accent(r,g,b) && light>=100 && (!linked || indicator || pseudo || el.matches('i,[role=img],[class*=icon i]')))
+            css+='color:'+s.color+'!important;'
           if(whiten) {
             css='background-color:transparent!important;filter:brightness(0) invert(1)!important;'
             if(!pseudo && el.textContent.trim() && (el.closest(menu)||el.closest(logo))) covered.add(el)
@@ -214,7 +253,7 @@ if (!self.document) {
           if (!rules.has(rule)) {
             const id = rules.size
             rules.set(rule,id)
-            extra.push(`:root [${mark}~="${id}"]${rule}`)
+            extra.push(`:is(:root,:host) [${mark}~="${id}"]${rule}`)
           }
           ids.push(rules.get(rule))
         }
@@ -228,17 +267,18 @@ if (!self.document) {
         node.setAttribute(mark,(node.getAttribute(mark)||'')+' hidden')
     }
     function add(el) {
-      if (!el || el.nodeType!==1) return
-      pending.add(el)
+      if (!el || el.nodeType!==1 && el.nodeType!==11) return
+      if(el.nodeType===1) pending.add(el)
       for (const child of el.querySelectorAll('*')) pending.add(child)
     }
     function refresh() {
-      add(document.body)
+      for(const root of roots) add(root.body||root)
       if (!frame) frame=requestAnimationFrame(scan)
     }
     const observer = new MutationObserver(records => {
       for (const r of records) {
         if (r.target.nodeName==='STYLE') refresh()
+        else if(r.target.nodeType===11) add(r.target)
         else if(r.target.closest('svg')) add(r.target.closest('svg'))
         else if(r.target.closest('a,button,[role=menuitem]')) add(r.target.closest('a,button,[role=menuitem]'))
         else if (r.attributeName==='style' && !r.target.closest(link) && !r.target.querySelector(link)) pending.add(r.target)
@@ -251,27 +291,48 @@ if (!self.document) {
       if (e.target.rel==='stylesheet') refresh()
       if (e.target instanceof HTMLImageElement) schedule(e.target.closest('a,button,[role=menuitem]')||e.target)
     }
-    add(document.body)
+    // CSS state changes bypass MutationObserver. Check only newly entered ancestors.
+    function enter(e) {
+      const state=e.type==='focusin'?'focus':'hover'
+      for(let el=e.target; el && !el.contains(e.relatedTarget); el=el.parentElement) {
+        if(el.matches(skip) || el.namespaceURI!=='http://www.w3.org/1999/xhtml') continue
+        const ids=el.getAttribute(mark)||''
+        if(ids.split(' ').includes(state)) continue
+        const bg=background(el,getComputedStyle(el))
+        if(dark(bg)!==bg) el.setAttribute(mark,ids+' '+state)
+      }
+    }
+    function watch(root) {
+      roots.add(root)
+      add(root.body||root)
+      root.adoptedStyleSheets.push(sheet)
+      observer.observe(root,{subtree:true,childList:true,attributeFilter:['class','style','open','hidden','aria-expanded','href','role','src','srcset','fill','stroke']})
+      root.addEventListener('load',loaded,true)
+      root.addEventListener('pointerover',enter,true)
+      root.addEventListener('focusin',enter,true)
+    }
+    watch(document)
     scan()
-    sheets.push(sheet)
-    observer.observe(document,{subtree:true,childList:true,attributeFilter:['class','style','open','hidden','aria-expanded','href','role','src','srcset','fill','stroke']})
-    addEventListener('load',loaded,true)
     addEventListener('resize',refresh)
     return () => {
       alive=false
       observer.disconnect()
       cancelAnimationFrame(frame)
-      removeEventListener('load',loaded,true)
       removeEventListener('resize',refresh)
-      const i=sheets.indexOf(sheet)
-      if (i>=0) sheets.splice(i,1)
-      for (const el of document.querySelectorAll('['+mark+']')) el.removeAttribute(mark)
+      for (const root of roots) {
+        root.removeEventListener('load',loaded,true)
+        root.removeEventListener('pointerover',enter,true)
+        root.removeEventListener('focusin',enter,true)
+        const sheets=root.adoptedStyleSheets, i=sheets.indexOf(sheet)
+        if(i>=0) sheets.splice(i,1)
+        for(const el of root.querySelectorAll('['+mark+']')) el.removeAttribute(mark)
+      }
     }
   }
   function apply(v) {
     if (v && !stop) stop=start()
     else if (!v && stop) {stop();stop=null}
-    chrome.runtime.sendMessage(Boolean(stop)).catch(()=>{})
+    if(top===self) chrome.runtime.sendMessage(Boolean(stop)).catch(()=>{})
   }
   async function sync() {
     const id=++revision, values=await db.get(key)

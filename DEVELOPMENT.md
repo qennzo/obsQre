@@ -9,10 +9,12 @@ npm install --no-save --package-lock=false terser@5.51.4
 python build.py
 ```
 
-The script writes `dist/obsQre-2.6.zip`. The distributed asset uses Zopfli compression. This local build uses standard Deflate, so the ZIP size and checksum can differ even when its extracted files match.
+The script writes `dist/obsQre-2.7.zip`. The distributed asset uses Zopfli compression. This local build uses standard Deflate, so the ZIP size and checksum can differ even when its extracted files match.
 
 ## Manual check
 
 Open two tabs on the same host and a third on another host. Activate the moon in the first tab. Check that the first two change, the third stays unchanged and the setting survives a reload. Turn it off and check the original colors return.
+
+Check a cross-origin frame, a nested frame, an open shadow root and a search field. Toggle twice and verify that the original styles return. Check hover and keyboard focus on transparent buttons, including CSS transitions. Hover a card away from its arrow. Verify the circle stays visible and returns to its resting shade after the transition. Check progress indicators and coupon badges on a dark background.
 
 The initial checks used Chromium with simulated extension APIs. Verify the unpacked extension in the intended browser before publishing a new release.

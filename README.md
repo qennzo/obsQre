@@ -2,7 +2,7 @@
 
 **Ultralight dark mode extension by Qennzo.**
 
-Manifest V3 · Vivaldi and Chromium · v2.6 · 4,080 bytes zipped
+Manifest V3 · Vivaldi and Chromium · v2.7 · 5,003 bytes zipped
 
 Click the moon to switch the current site to dark mode. obsQre remembers the hostname and applies the same choice to other tabs on that host. New sites start in their original colors.
 
@@ -16,12 +16,14 @@ Click the moon to switch the current site to dark mode. obsQre remembers the hos
 - Click again to restore the page and forget that hostname. Subdomains have separate settings.
 - On Wikipedia, obsQre uses the site's own night theme when available. Elsewhere it adjusts page colors, gradients and dynamically added elements.
 - The extension looks for dark monochrome logos and keeps links blue when their original color is blue.
+- Embedded frames follow the top-level site's preference where Chromium permits access. The extension also styles open shadow roots and search placeholders.
+- Progress indicators, badges and colorful controls retain more of their original colors.
 
-Some sites restrict image analysis. Complex menus, embedded frames and custom components can still need site-specific adjustments.
+Closed shadow roots, components attached after scanning and restricted frames may keep their original styles. Some sites restrict logo analysis.
 
 ## Install in Vivaldi
 
-1. Open **Releases** on this repository and download `obsQre-2.6.zip`. Extract it to a permanent folder.
+1. Open **Releases** on this repository and download `obsQre-2.7.zip`. Extract it to a permanent folder.
 2. Go to `vivaldi://extensions/` or `chrome://extensions/` and enable **Developer mode**.
 3. Click **Load unpacked** and select the folder containing `manifest.json`.
 4. Pin obsQre to the toolbar and reload any open pages you want to test.
