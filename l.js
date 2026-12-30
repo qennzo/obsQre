@@ -1,21 +1,26 @@
 const db = chrome.storage.local
 if (!self.document) {
-  // Reuse the same crescent silhouette for both toolbar states.
+  // Reuse the same crescent silhouette for all toolbar states.
   const ctx = new OffscreenCanvas(32,32).getContext('2d')
-  const icons = ['#4d627d','#ffbf47'].map(color => {
+  const icons = ['#4d627d','#ffbf47','#88888880'].map(color => {
     ctx.clearRect(0,0,32,32)
     ctx.fillStyle = color
     ctx.fill(new Path2D('M12.3 2.2A14.4 14.4 0 1 0 29.5 19.4A12.25 12.25 0 0 1 12.3 2.2'))
     return ctx.getImageData(0,0,32,32)
   })
-  chrome.action.setIcon({imageData:icons[0]})
+  chrome.action.setIcon({imageData:icons[2]})
   chrome.runtime.onMessage.addListener((active,{tab}) => {
-    if (tab && typeof active==='boolean')
+    if (tab && typeof active==='boolean' && !restricted(tab.url)) {
+      chrome.action.enable(tab.id).catch(()=>{})
       chrome.action.setIcon({tabId:tab.id,imageData:icons[+active]}).catch(()=>{})
+    }
   })
+  function restricted(url) {
+    return /^https?:\/\/(chromewebstore\.google\.com\/|chrome\.google\.com\/webstore)/.test(url)
+  }
   let queue = Promise.resolve()
   chrome.action.onClicked.addListener(({url}) => {
-    if (!/^https?:/.test(url)) return
+    if (!/^https?:/.test(url) || restricted(url)) return
     const key = '@' + new URL(url).hostname
     queue = queue.then(async () => {
       if ((await db.get(key))[key]) await db.remove(key)
@@ -37,6 +42,68 @@ if (!self.document) {
     if (old && /(^|\.)wikipedia\.org$/.test(location.hostname)) {
       classes.replace(old, night)
       return () => classes.replace(night, old)
+    }
+
+    // Prefer a site's own palette. Verify the result before keeping a theme switch.
+    let ctx
+    const html=document.documentElement, body=document.body
+    function nativeDark() {
+      function level(c) {
+        const [r,g,b]=rgbOf(c)
+        return .3*r+.59*g+.11*b
+      }
+      const main=document.querySelector('main,[role=main]')
+      for(const el of [main,body,html]) {
+        if(!el) continue
+        const s=getComputedStyle(el), bg=background(el,s)
+        if(!bg.startsWith('rgb(')) continue
+        if(level(bg)>110) return false
+        if(el!==main) {
+          const ink=body.getAnimations().find(a=>a.transitionProperty==='color')?.effect.getKeyframes().at(-1).color
+          return level(ink||getComputedStyle(body).color)>140
+        }
+      }
+      return false
+    }
+    if(body && nativeDark()) return ()=>{}
+    if(body) {
+      // CSS light-dark() follows color-scheme without changing browser preferences.
+      if(getComputedStyle(html).colorScheme.includes('dark')) {
+        const styles=document.adoptedStyleSheets, theme=new CSSStyleSheet()
+        theme.replaceSync(':root{color-scheme:dark!important}')
+        styles.push(theme)
+        function undo() {
+          const i=styles.indexOf(theme)
+          if(i>=0) styles.splice(i,1)
+        }
+        if(nativeDark()) return undo
+        undo()
+      }
+      // Only try conventions advertised by the site. Never click settings controls.
+      const hints=[...document.querySelectorAll('style')].map(e=>e.textContent).join(' ')
+      for(const el of [html,body]) {
+        for(const name of ['data-theme','data-bs-theme','data-color-mode','data-mode','class']) {
+          const value=el.getAttribute(name), list=el.classList
+          const cls=name==='class'
+          const light=cls && ['light','light-mode','theme-light'].find(c=>list.contains(c))
+          const night=cls && (light?light.replace('light','dark'):el===html && hints.match(/\.(dark-mode|theme-dark|dark)(?![\w-])/)?.[1])
+          if(cls?!night||list.contains(night):!(/^(light|auto|system)$/.test(value) || value===null && el===html && hints.includes('['+name+'='))) continue
+          function restore() {
+            if(cls) {
+              if(light) list.replace(night,light)
+              else list.remove(night)
+              if(value===null && !list.length) el.removeAttribute(name)
+            } else if(el.getAttribute(name)==='dark') {
+              if(value===null) el.removeAttribute(name)
+              else el.setAttribute(name,value)
+            }
+          }
+          if(cls) light?list.replace(light,night):list.add(night)
+          else el.setAttribute(name,'dark')
+          if(nativeDark()) return restore
+          restore()
+        }
+      }
     }
 
     const sheet = new CSSStyleSheet()
@@ -76,7 +143,6 @@ if (!self.document) {
     }
     // Sample the original text, including separately styled children of links.
     const link = 'a:any-link,[role="link"]'
-    let ctx
     function rgbOf(color) {
       let rgb
       if (color.startsWith('rgb')) rgb = color.match(/\d+/g).map(Number)
@@ -170,6 +236,10 @@ if (!self.document) {
     function background(el,s) {
       return (s.transitionDuration!=='0s' && el.getAnimations().find(a=>a.transitionProperty==='background-color')?.effect.getKeyframes().at(-1).backgroundColor) || s.backgroundColor
     }
+    // Keep the padding and clipping surface of photo-only wrappers.
+    function photo(el) {
+      return !el.textContent.trim() && el.querySelector('img') && !el.querySelector('input,button')
+    }
     function scan() {
       frame = 0
       const changes = [], extra = [], covered=new Set()
@@ -233,7 +303,7 @@ if (!self.document) {
             s.borderTopLeftRadius!=='0px' && !el.textContent.trim() && el.querySelector('svg,i') &&
             (color!==bg || Math.max(...rgb)<125 && el.closest(':is(button,a,[role=button],[role=link]):hover'))
           if(icon) ids.push('icon')
-          let css = icon || color===bg ? '' : 'background-color:'+color+'!important;'
+          let css = icon || color===bg || (!pseudo && photo(el)) ? '' : 'background-color:'+color+'!important;'
           // Preserve dark ink on bright badges, including nested text.
           const parent=pseudo?el:el.parentElement
           const bright=bg==='rgba(0, 0, 0, 0)' ?
@@ -289,7 +359,10 @@ if (!self.document) {
     })
     function loaded(e) {
       if (e.target.rel==='stylesheet') refresh()
-      if (e.target instanceof HTMLImageElement) schedule(e.target.closest('a,button,[role=menuitem]')||e.target)
+      if (e.target instanceof HTMLImageElement) {
+        for(let el=e.target.parentElement; el && !el.textContent.trim(); el=el.parentElement) pending.add(el)
+        schedule(e.target.closest('a,button,[role=menuitem]')||e.target)
+      }
     }
     // CSS state changes bypass MutationObserver. Check only newly entered ancestors.
     function enter(e) {
@@ -299,7 +372,7 @@ if (!self.document) {
         const ids=el.getAttribute(mark)||''
         if(ids.split(' ').includes(state)) continue
         const bg=background(el,getComputedStyle(el))
-        if(dark(bg)!==bg) el.setAttribute(mark,ids+' '+state)
+        if(dark(bg)!==bg && !photo(el)) el.setAttribute(mark,ids+' '+state)
       }
     }
     function watch(root) {

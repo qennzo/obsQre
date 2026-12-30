@@ -2,7 +2,7 @@
 
 **Ultralight dark mode extension by Qennzo.**
 
-Manifest V3 · Vivaldi and Chromium · v2.7 · 5,003 bytes zipped
+Manifest V3 · Vivaldi and Chromium · v2.8 · 5,649 bytes zipped
 
 Click the moon to switch the current site to dark mode. obsQre remembers the hostname and applies the same choice to other tabs on that host. New sites start in their original colors.
 
@@ -12,9 +12,9 @@ Click the moon to switch the current site to dark mode. obsQre remembers the hos
 
 ## Using obsQre
 
-- A blue-gray moon means the site keeps its original appearance. A yellow moon means dark mode is on.
+- A dim gray moon means the page is unavailable or still loading. A blue-gray moon means the site keeps its original appearance. A yellow moon means dark mode is on.
 - Click again to restore the page and forget that hostname. Subdomains have separate settings.
-- On Wikipedia, obsQre uses the site's own night theme when available. Elsewhere it adjusts page colors, gradients and dynamically added elements.
+- obsQre leaves detected dark pages alone and tries supported native themes first, including Wikipedia, common theme attributes, classes and CSS light-dark(). If detection fails, it applies its own dark colors. Some sites require account settings or browser preferences that obsQre does not change.
 - The extension looks for dark monochrome logos and keeps links blue when their original color is blue.
 - Embedded frames follow the top-level site's preference where Chromium permits access. The extension also styles open shadow roots and search placeholders.
 - Progress indicators, badges and colorful controls retain more of their original colors.
@@ -23,7 +23,7 @@ Closed shadow roots, components attached after scanning and restricted frames ma
 
 ## Install in Vivaldi
 
-1. Open **Releases** on this repository and download `obsQre-2.7.zip`. Extract it to a permanent folder.
+1. Open **Releases** on this repository and download `obsQre-2.8.zip`. Extract it to a permanent folder.
 2. Go to `vivaldi://extensions/` or `chrome://extensions/` and enable **Developer mode**.
 3. Click **Load unpacked** and select the folder containing `manifest.json`.
 4. Pin obsQre to the toolbar and reload any open pages you want to test.
