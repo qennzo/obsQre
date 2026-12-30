@@ -35,6 +35,23 @@ if (!self.document) {
   let stop, revision = 0
 
   function start() {
+    if (!/(^|\.)youtube\.com$/.test(location.hostname)) return stylePage()
+    // YouTube can set html[dark] after document_end and between SPA navigations.
+    const root=document.documentElement
+    let undo
+    function update() {
+      if(root.hasAttribute('dark')) {
+        undo?.()
+        undo=null
+      } else undo??=stylePage()
+    }
+    const observer=new MutationObserver(update)
+    observer.observe(root,{attributeFilter:['dark']})
+    update()
+    return ()=>{observer.disconnect();undo?.()}
+  }
+
+  function stylePage() {
     // Use MediaWiki's own assets and colors without changing account preferences.
     const classes = document.documentElement.classList
     const old = [...classes].find(x => x.startsWith('skin-theme-clientpref-'))

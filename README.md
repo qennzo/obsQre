@@ -2,7 +2,7 @@
 
 **Ultralight dark mode extension by Qennzo.**
 
-Manifest V3 · Vivaldi and Chromium · v2.9 · 5,663 bytes zipped
+Manifest V3 · Vivaldi and Chromium · v2.9.1 · 5,754 bytes zipped
 
 Dark mode is on by default for supported websites. Click the moon to restore a site's original appearance. obsQre remembers the exception across visits and tabs on that hostname.
 
@@ -15,6 +15,7 @@ Dark mode is on by default for supported websites. Click the moon to restore a s
 - A dim gray moon means the page is unavailable or still loading. A blue-gray moon means the site keeps its original appearance. A yellow moon means dark mode is on.
 - Click again to remove the exception and turn dark mode back on. Subdomains have separate settings.
 - obsQre leaves detected dark pages alone and tries supported native themes first, including Wikipedia, common theme attributes, classes and CSS light-dark(). If detection fails, it applies its own dark colors. Some sites require account settings or browser preferences that obsQre does not change.
+- When YouTube signals native dark mode, the moon stays yellow and obsQre leaves the page colors alone.
 - The extension looks for dark monochrome logos and keeps links blue when their original color is blue.
 - Embedded frames follow the top-level site's preference where Chromium permits access. The extension also styles open shadow roots and search placeholders.
 - Progress indicators, badges and colorful controls retain more of their original colors.
@@ -23,7 +24,7 @@ Closed shadow roots, components attached after scanning and restricted frames ma
 
 ## Install in Vivaldi
 
-1. Open **Releases** on this repository and download `obsQre-2.9.zip`. Extract it to a permanent folder.
+1. Open **Releases** on this repository and download `obsQre-2.9.1.zip`. Extract it to a permanent folder.
 2. Go to `vivaldi://extensions/` or `chrome://extensions/` and enable **Developer mode**.
 3. Click **Load unpacked** and select the folder containing `manifest.json`.
 4. Pin obsQre to the toolbar and reload any open pages you want to test.
