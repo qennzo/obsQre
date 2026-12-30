@@ -1,11 +1,13 @@
-# obsQre 2.8
+# obsQre 2.9
 
-obsQre now checks for an existing dark palette and supported native themes before applying custom styles. Photo wrappers keep their original padding color and rounded edges. A dimmed moon indicates that the page is unavailable or still loading. Existing site preferences are preserved.
+Dark mode now turns on automatically on supported websites. Click the moon to restore the original appearance of a site. obsQre remembers your choice across tabs and visits. Click again to remove the exception.
 
-Download **obsQre-2.8.zip** (5,649 bytes). Extract it into your extension folder, reload obsQre and refresh open tabs.
+**Upgrading from 2.8** — Previously enabled sites stay enabled. Sites that were off will now start in dark mode because earlier versions only saved enabled sites. No additional permissions are required.
+
+Download **obsQre-2.9.zip** (5,663 bytes). Extract it into your extension folder, reload obsQre and refresh open tabs.
 
 SHA-256 of the attached ZIP
 
 ```text
-600755a8eb904a29aab72fd2425aa4ed3c23d558c8da5c5f9a7475d19ec14f6e
+d96f87c579751183368a1847a125067e778bb7def80104eaca5e7b21f7a3b08c
 ```

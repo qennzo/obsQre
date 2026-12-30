@@ -23,8 +23,8 @@ if (!self.document) {
     if (!/^https?:/.test(url) || restricted(url)) return
     const key = '@' + new URL(url).hostname
     queue = queue.then(async () => {
-      if ((await db.get(key))[key]) await db.remove(key)
-      else await db.set({[key]:1})
+      if ((await db.get(key))[key]===0) await db.remove(key)
+      else await db.set({[key]:0})
     }).catch(console.error)
   })
 } else {
@@ -402,7 +402,9 @@ if (!self.document) {
       }
     }
   }
-  function apply(v) {
+  // Only an explicit zero disables a host. Missing and legacy enabled entries stay on.
+  function apply(value) {
+    const v=key!=="@" && value!==0
     if (v && !stop) stop=start()
     else if (!v && stop) {stop();stop=null}
     if(top===self) chrome.runtime.sendMessage(Boolean(stop)).catch(()=>{})

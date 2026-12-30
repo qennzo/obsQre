@@ -1,5 +1,6 @@
 # obsQre changelog
 
+- **2.9** — Enable dark mode by default and remember site exceptions across tabs and visits.
 - **2.8** — Prefer supported native dark themes, preserve image padding and dim the moon on unavailable pages.
 - **2.7** — Preserve accent colors on status indicators and controls. Extend dark mode to embedded pages and open shadow roots. Improve placeholder, hover and keyboard focus contrast, including nested icons in cards.
 - **2.6** — Generate both toolbar states in memory and ship a single PNG.
