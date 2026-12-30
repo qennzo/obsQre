@@ -1,0 +1,45 @@
+# <img src="on48.png" width="32" alt=""> obsQre
+
+**Ultralight dark mode extension by Qennzo.**
+
+Manifest V3 · Vivaldi and Chromium · v2.6 · 4,080 bytes zipped
+
+Click the moon to switch the current site to dark mode. obsQre remembers the hostname and applies the same choice to other tabs on that host. New sites start in their original colors.
+
+<img src="docs/day.png" width="46%" alt="Sample article before activation"> <img src="docs/night.png" width="46%" alt="The same article in dark mode">
+
+*The same local test article before and after activation.*
+
+## Using obsQre
+
+- A blue-gray moon means the site keeps its original appearance. A yellow moon means dark mode is on.
+- Click again to restore the page and forget that hostname. Subdomains have separate settings.
+- On Wikipedia, obsQre uses the site's own night theme when available. Elsewhere it adjusts page colors, gradients and dynamically added elements.
+- The extension looks for dark monochrome logos and keeps links blue when their original color is blue.
+
+Some sites restrict image analysis. Complex menus, embedded frames and custom components can still need site-specific adjustments.
+
+## Install in Vivaldi
+
+1. Open **Releases** on this repository and download `obsQre-2.6.zip`. Extract it to a permanent folder.
+2. Go to `vivaldi://extensions/` or `chrome://extensions/` and enable **Developer mode**.
+3. Click **Load unpacked** and select the folder containing `manifest.json`.
+4. Pin obsQre to the toolbar and reload any open pages you want to test.
+
+For a manual update, replace the files in the same folder and click **Reload** on the extension card. You can also load the repository root directly to test the readable source.
+
+## Permissions
+
+| Access | Purpose |
+| --- | --- |
+| `activeTab` | Read the current tab URL when you click the moon. |
+| `storage` | Remember which hostnames have dark mode enabled. |
+| HTTP and HTTPS content script | Check the saved choice on navigation and apply styles on enabled pages. |
+
+[Privacy](PRIVACY.md) · [Version history](CHANGELOG.md) · [Build and test](DEVELOPMENT.md)
+
+## Reporting a problem
+
+Include the browser version, extension version, steps to reproduce and what you expected. Remove account details, private URLs and tokens before sharing screenshots or logs.
+
+Created by **Qennzo**.
